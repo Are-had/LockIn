@@ -4,7 +4,9 @@ LockIn is a personal, offline focus app for Android 8.0 (API 26) and newer. It h
 
 ## Install on your phone
 
-1. Copy `LockIn-v1.0.apk` from the project root (or `build/app/outputs/flutter-apk/app-release.apk` after building) to Downloads on the phone using USB file transfer. The app ID is `dev.personal.lockin`. The release build uses this computer's Android debug signing key for personal installation. Keep the same signing key for updates. Use a private release key before public distribution.
+APKs are kept locally and excluded from Git. If you cloned this repository, follow [Build and test](#build-and-test) first.
+
+1. Copy `LockIn-v1.0.1.apk` from the project root (or `build/app/outputs/flutter-apk/app-release.apk` after building) to Downloads on the phone using USB file transfer. The app ID is `dev.personal.lockin`. The release build uses this computer's Android debug signing key for personal installation. Keep the same signing key for updates. Use a private release key before public distribution.
 2. Open the APK in Files. If prompted, allow that file manager to install unknown apps. Install LockIn and turn that installer permission off again.
 3. Read the welcome screen and tap **Open Accessibility**. In Android's downloaded or installed services, select **LockIn**, enable **Use LockIn**, read the system warning and confirm if you trust this build. The optional Accessibility shortcut is unnecessary.
 4. Some sideloaded apps have [restricted settings](https://support.google.com/android/answer/12623953). If Android offers it and you trust your build, go to **Settings → Apps → LockIn → ⋮ → Allow restricted settings**, then return to Accessibility. Device policy may prevent this. LockIn cannot grant itself access.
@@ -61,9 +63,15 @@ For a development APK, use `flutter build apk --debug`. Debug builds include Flu
 3. Try Full phone with one explicit exception. Verify the exception, Home, Settings and the dialer remain usable. Do not place an emergency call for testing.
 4. Set a short scheduled rule to start with the target app foregrounded. Check start and expiry, then repeat across screen lock, reboot and overlapping rules. Verify behavior on the intended device because Android builds differ.
 
-## Verification of the included APK
+## Logo update (1.0.1)
 
-The included `LockIn-v1.0.apk` is a universal release build, signed with the local debug key for sideloading. Android's apksigner verified its APK Signature Scheme v2 signature. Its SHA-256 checksum is `41648EE16126692B4DE20B02388B6137CEF52116E3F09A2532941346FD888D95`. Rebuilding may change the checksum.
+The current APK is `LockIn-v1.0.1.apk`. Its SHA-256 checksum is `663C820D170F12AF6E0B67F763E2F602CACA6CC6E69A0EFB24F2570C306B0728`. It uses the same package and signing certificate as 1.0. Install it over the previous version to keep your data.
+
+The launcher, splash screen, welcome page, Home and native blocking screen use the root `lockin.png`. Flutter bundles the original PNG and Gradle prepares the Android resource automatically. Flutter analysis and all three Flutter tests passed. The emulator checks and screenshot below refer to 1.0.
+
+## Verification of version 1.0
+
+The original local `LockIn-v1.0.apk` is a universal release build, signed with the local debug key for sideloading. Android's apksigner verified its APK Signature Scheme v2 signature. Its SHA-256 checksum is `41648EE16126692B4DE20B02388B6137CEF52116E3F09A2532941346FD888D95`. Rebuilding may change the checksum.
 
 Flutter analysis reported no issues. Three Flutter tests and four Kotlin JUnit tests passed. The Kotlin tests were run directly with Gradle's bundled compiler and JUnit. The optional debug build was stopped during dependency downloads. All device checks used the installed release build.
 

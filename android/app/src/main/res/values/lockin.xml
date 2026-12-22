@@ -1,0 +1,4 @@
+<resources>
+    <string name="service_description">LockIn checks which app opens, covers blocked apps during your focus periods, and returns you Home when requested. It does not retrieve screen contents or record keystrokes. Your rules stay on this phone. Turn off this service at any time to stop blocking.</string>
+    <color name="forest">#0C5244</color>
+</resources>
