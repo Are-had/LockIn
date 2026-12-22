@@ -44,4 +44,40 @@ class RulesTest {
         val result = rules.copy(schedules=listOf(sat)).decide("video",now,ZoneId.of("Europe/Paris"))
         assertEquals(time("2026-03-29T05:00:00Z"),result.until)
     }
+
+    @Test fun homeShowsOnlyEffectiveExceptions() {
+        val evening = sunday.copy(selection=Selection(true, setOf("maps","video","chat")))
+        val full = rules.copy(quick=Selection(true,setOf("video","maps","rail")),
+            until=end, schedules=listOf(sunday,evening))
+        assertEquals(setOf("maps"),full.allowedAt(start,utc))
+        assertNull(full.allowedAt(end,utc))
+        assertNull(rules.allowedAt(start,utc))
+        assertEquals(emptySet<String>(),full.copy(quick=Selection(true, emptySet())).allowedAt(start,utc))
+    }
+
+    @Test fun pauseSpansMidnightWithoutAllowingStacking() {
+        val pause=BreakState("",0).begin("Sunday",start)
+        assertFalse(pause.available("Sunday",pause.end+1))
+        assertFalse(pause.available("Monday",pause.end-1))
+        assertTrue(pause.available("Monday",pause.end))
+        assertEquals(1800000L,pause.end-start)
+        val paused=rules.copy(pauseUntil=pause.end,quick=Selection(true,emptySet()),until=end)
+        assertNull(paused.decide("video",start,utc).until)
+        assertNull(paused.allowedAt(start,utc))
+        assertEquals(end,paused.decide("video",pause.end,utc).until)
+    }
+
+    @Test fun limitsRemainIndependentAndResetAtMidnight() {
+        assertEquals(start,limitDeadline(start,15*60000L,15,end))
+        assertEquals(start+60000,limitDeadline(start,14*60000L,15,end))
+        assertEquals(end,limitDeadline(end-500,0,15,end))
+    }
+
+    @Test fun detoxAndAllowListIntersect() {
+        val focus=rules.copy(quick=Selection(true,setOf("maps","chat")), until=end,
+            morning=Selection(false,setOf("chat")),morningEnd=start+90000)
+        assertEquals(setOf("maps"),focus.allowedAt(start,utc))
+        assertEquals(start+90000,focus.decide("chat",start,utc).until)
+        assertNull(focus.decide("chat",start+90000,utc).until)
+    }
 }

@@ -57,6 +57,8 @@ class Schedule extends Choice {
   int start, end;
   bool enabled;
 
+  bool active(DateTime now) => windows(now).any((w) => !w.from.isAfter(now));
+
   String get repeat => days.length == 7
       ? 'Every day'
       : days.length == 5 && !days.contains(6) && !days.contains(7)
@@ -102,12 +104,24 @@ class Schedule extends Choice {
 
 class Config extends Choice {
   Config([super.data])
-    : minutes = data['minutes'] ?? 30,
+    : limits = Map<String, int>.from(data['limits'] ?? {}),
+      intentional = Set<String>.from(data['intentional'] ?? []),
+      morningApps = Set<String>.from(data['morningApps'] ?? []),
+      morning = data['morning'] ?? false,
+      from = data['from'] ?? 360,
+      to = data['to'] ?? 600,
+      morningMinutes = data['morningMinutes'] ?? 60,
+      strict = data['strict'] ?? true,
+      minutes = data['minutes'] ?? 30,
       until = data['until'] ?? 0,
       theme = ThemeMode.values.byName(data['theme'] ?? 'system'),
       welcomed = data['welcomed'] ?? false,
       message = data['message'] ?? defaultMessage,
       schedules = [for (final item in data['schedules'] ?? []) Schedule(item)];
+  Map<String, int> limits;
+  Set<String> intentional, morningApps;
+  bool morning, strict;
+  int from, to, morningMinutes;
   int minutes, until;
   bool welcomed;
   String message;
@@ -120,6 +134,14 @@ class Config extends Choice {
   @override
   Map<String, dynamic> toJson() => {
     ...super.toJson(),
+    'limits': limits,
+    'intentional': intentional.toList(),
+    'morningApps': morningApps.toList(),
+    'morning': morning,
+    'from': from,
+    'to': to,
+    'morningMinutes': morningMinutes,
+    'strict': strict,
     'minutes': minutes,
     'until': until,
     'theme': theme.name,
@@ -139,7 +161,95 @@ void inform(String text) {
 
 class FocusStore extends ChangeNotifier {
   FocusStore(this.config);
-  final Config config;
+  Config config;
+  bool usageAccess = false, pauseUsed = false;
+  int pauseEnd = 0, morningEnd = 0;
+  Set<String> morningSelection = {};
+  bool get paused => pauseEnd > DateTime.now().millisecondsSinceEpoch;
+  bool get detox => morningEnd > DateTime.now().millisecondsSinceEpoch;
+  bool get active =>
+      config.running ||
+      detox ||
+      config.schedules.any((s) => s.active(DateTime.now()));
+  bool get locked => active || paused;
+  bool get canPause => active && !paused && !pauseUsed;
+  bool get protect => locked && config.strict;
+
+  ({Set<String> apps, int end})? fullSession(DateTime now) {
+    final ms = now.millisecondsSinceEpoch;
+    if (pauseEnd > ms) return null;
+    final rules = <Choice>[];
+    var end = 0;
+    if (config.until > ms) {
+      rules.add(config);
+      if (config.full) end = config.until;
+    }
+    for (final s in config.schedules) {
+      for (final w in s.windows(now)) {
+        if (w.from.isAfter(now)) break;
+        rules.add(s);
+        if (s.full && w.to.millisecondsSinceEpoch > end) {
+          end = w.to.millisecondsSinceEpoch;
+        }
+      }
+    }
+    if (end == 0) return null;
+    final apps = {...rules.firstWhere((r) => r.full).allowed};
+    for (final r in rules) {
+      if (r.full) {
+        apps.retainAll(r.allowed);
+      } else {
+        apps.removeAll(r.blocked);
+      }
+    }
+    if (morningEnd > ms) apps.removeAll(morningSelection);
+    return (apps: apps, end: end);
+  }
+
+  void readState(Map state) {
+    usageAccess = state['access'] ?? false;
+    pauseEnd = state['pauseEnd'] ?? 0;
+    pauseUsed = state['pauseUsed'] ?? false;
+    morningEnd = state['morningEnd'] ?? 0;
+    morningSelection = Set<String>.from(state['morningSelection'] ?? []);
+    notifyListeners();
+  }
+
+  Future<void> pause() async {
+    try {
+      readState((await channel.invokeMapMethod('pause'))!);
+    } on PlatformException {
+      inform('Pause unavailable. Check your session and try again.');
+    }
+  }
+
+  Future<void> reset() async {
+    if (locked) return;
+    try {
+      await channel.invokeMethod('reset');
+      config = Config();
+      await checkService();
+    } on PlatformException {
+      inform('Reset unavailable during focus.');
+    }
+  }
+
+  Future<void> usageSettings() async {
+    try {
+      await channel.invokeMethod('usageSettings');
+    } on PlatformException {
+      inform('Open Android Settings → Usage access.');
+    }
+  }
+
+  Future<void> open(String id) async {
+    try {
+      await channel.invokeMethod('open', id);
+    } on PlatformException {
+      inform('This app is currently unavailable.');
+    }
+  }
+
   bool connected = false;
   static Future<FocusStore> load() async {
     final raw = await channel.invokeMethod<String>('load');
@@ -150,10 +260,8 @@ class FocusStore extends ChangeNotifier {
 
   Future<void> checkService() async {
     final status = await channel.invokeMethod<bool>('connected') ?? false;
-    if (connected != status) {
-      connected = status;
-      notifyListeners();
-    }
+    connected = status;
+    readState(await channel.invokeMapMethod('state') ?? {});
   }
 
   Future<void> permissions() async {
@@ -176,7 +284,7 @@ class FocusStore extends ChangeNotifier {
   Future<void> start() async {
     await checkService();
     if (!connected) return permissions();
-    if (!config.valid || config.running) return;
+    if (!config.valid || config.running || paused) return;
     config.until = DateTime.now()
         .add(Duration(minutes: config.minutes))
         .millisecondsSinceEpoch;

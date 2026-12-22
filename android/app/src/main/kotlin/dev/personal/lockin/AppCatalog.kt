@@ -15,6 +15,10 @@ import java.text.Collator
 class AppCatalog(private val context: Context) {
     private val pm = context.packageManager
     private val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    private val homes = pm.queryIntentActivities(
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
+    ).map { it.activityInfo.packageName }.toSet()
+    private val labels = mutableMapOf<String,String>()
     private val protected = mutableSetOf(
         context.packageName, "android", "com.android.systemui", "com.android.settings",
         "com.android.phone", "com.android.server.telecom", "com.android.emergency",
@@ -42,6 +46,7 @@ class AppCatalog(private val context: Context) {
         }
         pm.queryIntentActivities(launcher, 0).forEach {
             val pkg = it.activityInfo.packageName
+            if (pkg !in homes) labels[pkg] = it.loadLabel(pm).toString()
             if (pkg !in protected && !pkg.contains("emergency", ignoreCase = true)) {
                 apps[pkg] = it.loadLabel(pm).toString()
             }
@@ -50,9 +55,12 @@ class AppCatalog(private val context: Context) {
 
     fun label(pkg: String) = apps[pkg]
 
-    fun list(): List<Map<String, Any?>> {
+    fun visibleLabel(pkg: String) = labels[pkg]
+    fun isHome(pkg: String) = pkg in homes
+
+    fun list(only: Set<String>? = null): List<Map<String, Any?>> {
         val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
-        return apps.entries.sortedWith { a, b -> collator.compare(a.value, b.value) }.map {
+        return apps.entries.filter { only == null || it.key in only }.sortedWith { a, b -> collator.compare(a.value, b.value) }.map {
             val icon = runCatching {
                 val drawable = pm.getApplicationIcon(it.key)
                 val image = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)

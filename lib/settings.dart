@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'habits.dart';
 import 'logo.dart';
 import 'model.dart';
 import 'selection.dart';
@@ -129,7 +130,8 @@ class Settings extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       children: [
         Text('Settings', style: theme.textTheme.headlineMedium),
-        heading('Android permission'),
+        const PauseTile(),
+        heading('Android permissions'),
         Card(
           child: ListTile(
             leading: Icon(
@@ -147,6 +149,20 @@ class Settings extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         const Text(explanation),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.bar_chart),
+            title: const Text('Usage access'),
+            subtitle: Text(
+              store.usageAccess
+                  ? 'Enabled · local screen time and limits'
+                  : 'Optional · needed for screen time and limits',
+            ),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: store.usageSettings,
+          ),
+        ),
         heading('Appearance'),
         SegmentedButton<ThemeMode>(
           showSelectedIcon: false,
@@ -162,6 +178,8 @@ class Settings extends StatelessWidget {
           },
         ),
         heading('Focus preferences'),
+        const Habits(),
+        const SizedBox(height: 12),
         Card(
           child: Column(
             children: [
@@ -178,7 +196,7 @@ class Settings extends StatelessWidget {
                 title: const Text('Full phone exceptions'),
                 subtitle: Text(
                   c.running && c.full
-                      ? 'End focus to change this list'
+                      ? 'Available after your session'
                       : 'Quick block · ${c.allowed.length} allowed',
                 ),
                 trailing: const Icon(Icons.chevron_right),
@@ -199,37 +217,27 @@ class Settings extends StatelessWidget {
             ],
           ),
         ),
-        heading('About LockIn · 1.0.1'),
+        heading('About LockIn · 2.0'),
         const Text(privacy),
         const SizedBox(height: 12),
-        TextButton(
-          onPressed: () async {
-            if (!await confirm(
-              context,
-              'Reset LockIn?',
-              'Reset',
-              'End focus and delete all schedules, selections and preferences. Android permissions stay unchanged.',
-            )) {
-              return;
-            }
-            final clean = Config();
-            c
-              ..minutes = clean.minutes
-              ..until = 0
-              ..theme = clean.theme
-              ..message = clean.message
-              ..welcomed = false
-              ..full = false
-              ..blocked.clear()
-              ..allowed.clear()
-              ..schedules.clear();
-            store.save();
-          },
-          child: Text(
-            'Reset app data',
-            style: TextStyle(color: theme.colorScheme.error),
+        if (!store.locked)
+          TextButton(
+            onPressed: () async {
+              if (!await confirm(
+                context,
+                'Reset LockIn?',
+                'Reset',
+                'Delete schedules, local statistics and preferences. Android permission and usage history stay unchanged.',
+              )) {
+                return;
+              }
+              await store.reset();
+            },
+            child: Text(
+              'Reset app data',
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
           ),
-        ),
       ],
     );
   }

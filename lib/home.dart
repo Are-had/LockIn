@@ -69,7 +69,9 @@ class _HomeState extends State<Home> {
     final store = context.watch<FocusStore>();
     final c = store.config;
     final now = DateTime.now();
-    final left = c.secondsLeft(now);
+    final session = store.fullSession(now);
+    final until = store.paused ? store.pauseEnd : session?.end ?? c.until;
+    final left = ((until - now.millisecondsSinceEpoch) / 1000).ceil();
     final active = left > 0;
     final theme = Theme.of(context);
     final color = theme.colorScheme;
@@ -86,9 +88,16 @@ class _HomeState extends State<Home> {
         }
       }
     }
+    if (store.detox) {
+      running.add(
+        'Morning detox · until ${timeOf(DateTime.fromMillisecondsSinceEpoch(store.morningEnd))}',
+      );
+    }
     final inFocus = active || running.isNotEmpty;
     final status = !store.connected
         ? 'Offline'
+        : store.paused
+        ? 'On pause'
         : inFocus
         ? 'Focusing'
         : 'Ready';
@@ -133,13 +142,16 @@ class _HomeState extends State<Home> {
           ],
         ),
         const SizedBox(height: 16),
-        for (final title in running)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.event_available_rounded),
-              title: Text(title),
+        if (session != null)
+          Center(child: Text('Full phone', style: theme.textTheme.titleLarge)),
+        if (session == null && !store.paused)
+          for (final title in running)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.event_available_rounded),
+                title: Text(title),
+              ),
             ),
-          ),
         Center(
           child: SizedBox.square(
             dimension: math.min(232, MediaQuery.sizeOf(context).width - 64),
@@ -147,7 +159,11 @@ class _HomeState extends State<Home> {
               painter: Dial(
                 color.primary,
                 color.secondaryContainer,
-                active ? (left / (c.minutes * 60)).clamp(0, 1) : 1,
+                store.paused
+                    ? (left / 1800).clamp(0, 1)
+                    : active && c.running
+                    ? (left / (c.minutes * 60)).clamp(0, 1)
+                    : 1,
               ),
               child: Padding(
                 padding: const EdgeInsets.all(32),
@@ -176,7 +192,7 @@ class _HomeState extends State<Home> {
                     FittedBox(
                       child: Text(
                         active
-                            ? 'Ends at ${timeOf(DateTime.fromMillisecondsSinceEpoch(c.until))}'
+                            ? '${store.paused ? "Pause until" : "Ends at"} ${timeOf(DateTime.fromMillisecondsSinceEpoch(until))}'
                             : 'Quick block',
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: color.onSurfaceVariant,
@@ -190,7 +206,27 @@ class _HomeState extends State<Home> {
           ),
         ),
         const SizedBox(height: 18),
-        if (active) ...[
+        if (store.paused) ...[
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.pause_circle_outline),
+              title: Text('Daily pause'),
+              subtitle: Text(
+                'Current time slots keep running. Daily limits still apply.',
+              ),
+            ),
+          ),
+        ] else if (session != null) ...[
+          Text('Available apps', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 12),
+          AllowedGrid(session.apps),
+          const SizedBox(height: 22),
+          Text(
+            c.message,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge,
+          ),
+        ] else if (active) ...[
           Card(
             child: ListTile(
               leading: const Icon(Icons.hourglass_top_rounded),
@@ -205,20 +241,6 @@ class _HomeState extends State<Home> {
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge,
             ),
-          ),
-          OutlinedButton(
-            onPressed: () async {
-              if (await confirm(
-                context,
-                'End focus early?',
-                'End focus',
-                'Your recurring schedules will stay enabled.',
-              )) {
-                c.until = 0;
-                store.save();
-              }
-            },
-            child: const Text('End focus'),
           ),
         ] else ...[
           ModePicker(c, store.save),
@@ -259,7 +281,7 @@ class _HomeState extends State<Home> {
             label: Text(store.connected ? 'Start focus' : 'Enable blocking'),
           ),
         ],
-        if (next != null)
+        if (next != null && session == null)
           Padding(
             padding: const EdgeInsets.only(top: 20),
             child: Row(
@@ -317,4 +339,108 @@ class Dial extends CustomPainter {
   @override
   bool shouldRepaint(Dial old) =>
       old.progress != progress || old.color != color || old.track != track;
+}
+
+class AllowedGrid extends StatefulWidget {
+  const AllowedGrid(this.allowed, {super.key});
+  final Set<String> allowed;
+  @override
+  State<AllowedGrid> createState() => _AllowedGridState();
+}
+
+class _AllowedGridState extends State<AllowedGrid> with WidgetsBindingObserver {
+  late Future<List<Map>?> apps;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    apps = channel.invokeListMethod<Map>('available');
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(AllowedGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.allowed.length != widget.allowed.length ||
+        !oldWidget.allowed.containsAll(widget.allowed)) {
+      apps = channel.invokeListMethod<Map>('available');
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      setState(() => apps = channel.invokeListMethod<Map>('available'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: apps,
+    builder: (context, snapshot) {
+      final store = context.read<FocusStore>();
+      final list = <InstalledApp>[
+        InstalledApp({'name': 'Phone', 'id': '@phone'}),
+        for (final data in snapshot.data ?? <Map>[])
+          if (widget.allowed.contains(data['id'])) InstalledApp(data),
+      ];
+      return Column(
+        children: [
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 142,
+              mainAxisExtent: 110,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+            ),
+            itemCount: list.length,
+            itemBuilder: (context, index) {
+              final app = list[index];
+              return Card(
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => store.open(app.id),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (app.icon != null)
+                        Image.memory(app.icon!, width: 42, height: 42)
+                      else
+                        Icon(
+                          index == 0 ? Icons.phone_rounded : Icons.apps_rounded,
+                          size: 36,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          app.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          if (snapshot.hasError) const Text('Could not load additional apps.'),
+          TextButton.icon(
+            icon: const Icon(Icons.settings_outlined),
+            label: const Text('Android settings'),
+            onPressed: () => store.open('@settings'),
+          ),
+        ],
+      );
+    },
+  );
 }

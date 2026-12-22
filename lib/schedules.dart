@@ -10,6 +10,10 @@ class Schedules extends StatelessWidget {
     final store = context.watch<FocusStore>();
     final items = store.config.schedules;
     void edit([Schedule? original]) {
+      if (original?.active(DateTime.now()) == true) {
+        inform('This schedule can be edited after it ends.');
+        return;
+      }
       final draft = Schedule(original?.toJson() ?? store.config.toJson());
       draft.message = original?.message ?? '';
       Navigator.push(
@@ -64,10 +68,12 @@ class Schedules extends StatelessWidget {
                 ),
                 trailing: Switch(
                   value: item.enabled,
-                  onChanged: (v) {
-                    item.enabled = v;
-                    store.save();
-                  },
+                  onChanged: item.active(DateTime.now())
+                      ? null
+                      : (v) {
+                          item.enabled = v;
+                          store.save();
+                        },
                 ),
                 onTap: () => edit(item),
               ),
@@ -121,6 +127,10 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
   }
 
   void save() {
+    if (widget.original?.active(DateTime.now()) == true) {
+      setState(() => error = 'This schedule is already running.');
+      return;
+    }
     s.name = s.name.trim();
     s.message = s.message.trim();
     final issue = s.name.isEmpty
@@ -167,6 +177,10 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
                 return;
               }
               final store = context.read<FocusStore>();
+              if (widget.original?.active(DateTime.now()) == true) {
+                inform('This schedule is already running.');
+                return;
+              }
               store.config.schedules.remove(widget.original);
               store.save();
               Navigator.pop(context);

@@ -5,6 +5,7 @@ import 'home.dart';
 import 'model.dart';
 import 'schedules.dart';
 import 'settings.dart';
+import 'statistics.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -68,7 +69,11 @@ ThemeData style(Brightness brightness) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(64, 52),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: "Roboto",
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -113,10 +118,25 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int index = 0;
   Timer? check;
+  late final Timer pulse;
+  String last = '';
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    pulse = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      final store = context.read<FocusStore>();
+      final now = DateTime.now();
+      final state =
+          '${now.day}:${now.hour}:${now.minute}:${store.locked}:${store.paused}:${store.detox}:${store.config.running}';
+      if (last != state) {
+        if (last.isNotEmpty) store.checkService();
+        last = state;
+      }
+    });
   }
 
   @override
@@ -132,6 +152,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void dispose() {
     check?.cancel();
+    pulse.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -147,7 +168,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             constraints: const BoxConstraints(maxWidth: 580),
             child: Column(
               children: [
-                if (!store.connected && index != 2)
+                if (!store.connected && index != 3)
                   Material(
                     color: Theme.of(context).colorScheme.errorContainer,
                     child: ListTile(
@@ -161,6 +182,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   child: [
                     const Home(),
                     const Schedules(),
+                    const Statistics(),
                     const Settings(),
                   ][index],
                 ),
@@ -182,6 +204,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             icon: Icon(Icons.calendar_today_outlined),
             selectedIcon: Icon(Icons.calendar_month_rounded),
             label: 'Schedules',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart_rounded),
+            label: 'Statistics',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),

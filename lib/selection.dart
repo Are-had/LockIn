@@ -65,7 +65,7 @@ class ModePicker extends StatelessWidget {
         const Padding(
           padding: EdgeInsets.only(top: 10),
           child: Text(
-            'Other launchable apps will be blocked. Calls, Home, Settings and LockIn stay available.',
+            'Home shows your allowed apps during focus. Calls and Android settings remain available.',
           ),
         ),
     ],
@@ -73,7 +73,8 @@ class ModePicker extends StatelessWidget {
 }
 
 class AppPicker extends StatefulWidget {
-  const AppPicker(this.full, this.initial, {super.key});
+  const AppPicker(this.full, this.initial, {this.title, super.key});
+  final String? title;
   final bool full;
   final Set<String> initial;
   @override
@@ -94,7 +95,11 @@ class _AppPickerState extends State<AppPicker> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.full ? 'Allowed apps' : 'Apps to block')),
+    appBar: AppBar(
+      title: Text(
+        widget.title ?? (widget.full ? 'Allowed apps' : 'Apps to block'),
+      ),
+    ),
     body: SafeArea(
       child: FutureBuilder<List<InstalledApp>>(
         future: apps,
