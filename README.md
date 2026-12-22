@@ -1,16 +1,16 @@
 # LockIn
 
-LockIn is an offline Android app for spending less time on distracting apps. Choose what to block and for how long, or use **Full phone** to keep calls and a short list of essential apps within reach.
+LockIn is an offline Android app that helps you focus. Pick the apps and duration, then follow the countdown and your personal reminder. In **Full phone**, pressing Home brings up LockIn with calls and your allowed apps.
 
 <p align="center">
   <img src="docs/home.png" width="23%" alt="Choose apps and a focus duration">
+  <img src="docs/focus.png" width="23%" alt="Countdown, reminder and session progress">
   <img src="docs/full-phone.png" width="23%" alt="Full phone with calls and Files available">
-  <img src="docs/schedules.png" width="23%" alt="Recurring weekday and overnight schedules">
-  <img src="docs/statistics.png" width="23%" alt="Weekly screen time and daily limits with example data">
+  <img src="docs/blocking-screen.png" width="23%" alt="A blocked app and its unlock time">
 </p>
 
-- Schedule focus periods, start a morning detox or take ten seconds to decide why you’re opening an app.
-- Check weekly usage and set daily app limits. All data stays on your device.
+- [Schedule focus periods](docs/schedules.png), start a morning detox or take ten seconds to decide why you’re opening an app.
+- [Check weekly usage](docs/statistics.png) and set daily app limits. All data stays on your device.
 - Take one 30-minute pause per day from Settings. Strict mode adds a 60-second wait. Daily limits still apply.
 
 ## Get started

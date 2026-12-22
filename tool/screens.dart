@@ -24,6 +24,7 @@ void main() {
           for (final name
               in family == 'Roboto'
                   ? [
+                      'Roboto-Light.ttf',
                       'Roboto-Regular.ttf',
                       'Roboto-Medium.ttf',
                       'Roboto-Bold.ttf',
@@ -106,6 +107,12 @@ void main() {
         );
       });
       await capture('home');
+      config.until = DateTime.now()
+          .add(const Duration(minutes: 28, seconds: 36))
+          .millisecondsSinceEpoch;
+      await store.save();
+      await capture('focus');
+      config.until = 0;
       config.schedules.addAll([
         Schedule()
           ..name = 'Deep work'

@@ -201,8 +201,8 @@ class FocusService : AccessibilityService(), SharedPreferences.OnSharedPreferenc
         val allowed=if (onHome) rules.allowedAt(now) else null
         if (allowed!=null) {
             curtain.hide()
-            val end=rules.decide("",now).until ?: next
-            panel.home(allowed - exhausted,catalog,end,now,rules.theme)
+            val focus=rules.decide("",now)
+            panel.home(allowed - exhausted,catalog,focus.until ?: next,now,rules.theme,focus.message)
         } else if (label!=null) {
             val decision=rules.decide(foreground,now)
             val limited=limitAt<=now

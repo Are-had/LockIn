@@ -236,4 +236,37 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('Compact phone can switch modes and still reach every shortcut', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final config = Config()
+      ..welcomed = true
+      ..theme = ThemeMode.dark;
+    final store = FocusStore(config)..connected = true;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: store, child: const LockIn()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Full phone'));
+    await tester.pumpAndSettle();
+    expect(config.full, isTrue);
+    expect(find.text('Allowed apps'), findsOneWidget);
+    expect(find.text('00:30:00'), findsOneWidget);
+    for (final item in ['Start focus', 'Schedules', 'Statistics', 'Settings']) {
+      final target = find.text(item);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      expect(target.hitTestable(), findsOneWidget);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
 }

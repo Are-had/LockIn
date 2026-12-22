@@ -11,14 +11,12 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.*
-import java.util.Locale
 
 /** Temporary home and intention screens. System gestures remain available. */
 class FocusPanel(private val context: Context) {
     private val manager = context.getSystemService(WindowManager::class.java)
     private val pm = context.packageManager
     private var root: ScrollView? = null
-    private lateinit var timer: TextView
     private lateinit var action: Button
     private var key = ""
     private var chosen = false
@@ -73,6 +71,10 @@ class FocusPanel(private val context: Context) {
         },dp(66),dp(66))
         line(column,"L O C K I N",14f,accent).typeface=Typeface.DEFAULT_BOLD
         content(column)
+        attach(scroll,id)
+    }
+
+    private fun attach(scroll: ScrollView, id: String) {
         val params = WindowManager.LayoutParams(-1,-1,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.OPAQUE)
@@ -94,26 +96,22 @@ class FocusPanel(private val context: Context) {
         }
     }
 
-    fun home(apps: Set<String>, catalog: AppCatalog, until: Long, now: Long, theme: String) {
-        render("home:$apps:$theme",theme) { parent ->
-            line(parent,"Full phone",22f)
-            timer=line(parent,"",40f,accent).apply { fontFeatureSettings="tnum" }
-            line(parent,"Available apps",16f)
-            button(parent,"Phone") { open(Intent(Intent.ACTION_DIAL)) }
-            for(pkg in apps.sortedBy { catalog.label(it) }) {
-                val label=catalog.label(pkg) ?: continue
-                button(parent,label) { open(pm.getLaunchIntentForPackage(pkg)) }.apply {
-                    val icon=runCatching { pm.getApplicationIcon(pkg) }.getOrNull()
-                    icon?.setBounds(0,0,dp(28),dp(28))
-                    setPadding(dp(14),dp(8),dp(42),dp(8))
-                    setCompoundDrawablesRelative(icon,null,null,null)
+    fun home(apps: Set<String>, catalog: AppCatalog, until: Long, now: Long, theme: String, message: String) {
+        val id = "home:$apps:$theme"
+        if (key != id || !showing) {
+            hide()
+            val view = FocusLayout(context,theme,"Full phone")
+            view.home(apps,catalog) { pkg ->
+                when (pkg) {
+                    "@phone" -> open(Intent(Intent.ACTION_DIAL))
+                    "@lockin" -> open(pm.getLaunchIntentForPackage(context.packageName))
+                    "@settings" -> open(Intent(Settings.ACTION_SETTINGS))
+                    else -> open(pm.getLaunchIntentForPackage(pkg))
                 }
             }
-            button(parent,"Open LockIn") { open(pm.getLaunchIntentForPackage(context.packageName)) }
-            button(parent,"Android settings") { open(Intent(Settings.ACTION_SETTINGS)) }
+            attach(view,id)
         }
-        val s=(until-now+999)/1000
-        timer.text=String.format(Locale.ROOT,"%02d:%02d:%02d",s/3600,s/60%60,s%60)
+        (root as? FocusLayout)?.update(now,until,message,"Focus ends")
     }
 
     fun intention(pkg: String, label: String, seconds: Long, theme: String, proceed: ()->Unit, back: ()->Unit) {

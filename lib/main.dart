@@ -161,6 +161,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final store = context.watch<FocusStore>();
     if (!store.config.welcomed) return const Welcome();
+    if (index == 0) return Home(onNavigate: (i) => setState(() => index = i));
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -180,7 +181,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                   ),
                 Expanded(
                   child: [
-                    const Home(),
+                    const SizedBox.shrink(),
                     const Schedules(),
                     const Statistics(),
                     const Settings(),

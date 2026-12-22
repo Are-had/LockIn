@@ -217,7 +217,7 @@ class Settings extends StatelessWidget {
             ],
           ),
         ),
-        heading('About LockIn · 2.0'),
+        heading('About LockIn · 2.1'),
         const Text(privacy),
         const SizedBox(height: 12),
         if (!store.locked)
