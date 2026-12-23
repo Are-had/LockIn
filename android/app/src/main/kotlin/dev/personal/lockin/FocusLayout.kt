@@ -179,7 +179,7 @@ class FocusLayout(context: Context, theme: String, status: String) : ScrollView(
 
     fun home(apps: Set<String>, catalog: AppCatalog, open: (String)->Unit) {
         val pm = context.packageManager
-        val names = apps.filter { catalog.label(it)!=null }.sortedBy { catalog.label(it) }
+        val names = apps.filter { catalog.visibleLabel(it)!=null }.sortedBy { catalog.visibleLabel(it) }
         if (names.isNotEmpty()) {
             val card = panel("Available apps")
             for (group in names.chunked(3)) {
@@ -187,7 +187,7 @@ class FocusLayout(context: Context, theme: String, status: String) : ScrollView(
                 card.addView(row,-1,-2)
                 for (pkg in group) {
                     val icon = runCatching { pm.getApplicationIcon(pkg) }.getOrNull()
-                    shortcut(row,catalog.label(pkg) ?: pkg,icon) { open(pkg) }
+                    shortcut(row,catalog.visibleLabel(pkg) ?: pkg,icon) { open(pkg) }
                 }
             }
         }
@@ -196,7 +196,7 @@ class FocusLayout(context: Context, theme: String, status: String) : ScrollView(
         content.addView(controls,-1,-2)
         fun glyph(id: Int) = context.getDrawable(id)?.mutate()?.apply { setTint(evergreen) }
         shortcut(controls,"Phone",glyph(android.R.drawable.ic_menu_call)) { open("@phone") }
-        shortcut(controls,"LockIn",context.getDrawable(R.mipmap.lockin)) { open("@lockin") }
         shortcut(controls,"Settings",glyph(android.R.drawable.ic_menu_preferences)) { open("@settings") }
+        shortcut(controls,"Statistics",glyph(R.drawable.ic_stats)) { open("@statistics") }
     }
 }

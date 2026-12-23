@@ -7,7 +7,6 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.*
@@ -104,8 +103,11 @@ class FocusPanel(private val context: Context) {
             view.home(apps,catalog) { pkg ->
                 when (pkg) {
                     "@phone" -> open(Intent(Intent.ACTION_DIAL))
-                    "@lockin" -> open(pm.getLaunchIntentForPackage(context.packageName))
-                    "@settings" -> open(Intent(Settings.ACTION_SETTINGS))
+                    "@settings", "@statistics" -> open(
+                        Intent(context, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            .putExtra("focusPage",pkg)
+                    )
                     else -> open(pm.getLaunchIntentForPackage(pkg))
                 }
             }

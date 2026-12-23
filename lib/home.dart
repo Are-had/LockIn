@@ -161,10 +161,21 @@ class _HomeState extends State<Home> {
     );
     final controls = _Glass(
       child: store.paused
-          ? const _SessionInfo(
-              icon: Icons.pause_circle_outline_rounded,
-              title: 'Daily pause',
-              details: 'Timers keep running. Daily limits still apply.',
+          ? Column(
+              children: [
+                const _SessionInfo(
+                  icon: Icons.pause_circle_outline_rounded,
+                  title: 'Daily pause',
+                  details:
+                      'Ending early uses today’s pause. Daily limits stay active.',
+                ),
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: store.resumeFocus,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('End pause now'),
+                ),
+              ],
             )
           : session != null
           ? Column(
@@ -296,21 +307,39 @@ class _HomeState extends State<Home> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _Shortcut(
-                Icons.calendar_month_outlined,
-                'Schedules',
-                () => widget.onNavigate(1),
-              ),
-              _Shortcut(
-                Icons.bar_chart_rounded,
-                'Statistics',
-                () => widget.onNavigate(2),
-              ),
-              _Shortcut(
-                Icons.settings_outlined,
-                'Settings',
-                () => widget.onNavigate(3),
-              ),
+              if (store.fullLocked) ...[
+                _Shortcut(
+                  Icons.phone_rounded,
+                  'Phone',
+                  () => store.open('@phone'),
+                ),
+                _Shortcut(
+                  Icons.settings_outlined,
+                  'Settings',
+                  () => widget.onNavigate(3),
+                ),
+                _Shortcut(
+                  Icons.bar_chart_rounded,
+                  'Statistics',
+                  () => widget.onNavigate(2),
+                ),
+              ] else ...[
+                _Shortcut(
+                  Icons.calendar_month_outlined,
+                  'Schedules',
+                  () => widget.onNavigate(1),
+                ),
+                _Shortcut(
+                  Icons.bar_chart_rounded,
+                  'Statistics',
+                  () => widget.onNavigate(2),
+                ),
+                _Shortcut(
+                  Icons.settings_outlined,
+                  'Settings',
+                  () => widget.onNavigate(3),
+                ),
+              ],
             ],
           ),
         ),
@@ -729,62 +758,54 @@ class _AllowedGridState extends State<AllowedGrid> with WidgetsBindingObserver {
     builder: (context, snapshot) {
       final store = context.read<FocusStore>();
       final list = <InstalledApp>[
-        InstalledApp({'name': 'Phone', 'id': '@phone'}),
         for (final data in snapshot.data ?? <Map>[])
           if (widget.allowed.contains(data['id'])) InstalledApp(data),
       ];
       return Column(
         children: [
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 114,
-              mainAxisExtent: 92,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-            ),
-            itemCount: list.length,
-            itemBuilder: (context, index) {
-              final app = list[index];
-              return Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => store.open(app.id),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (app.icon != null)
-                        Image.memory(app.icon!, width: 42, height: 42)
-                      else
-                        Icon(
-                          index == 0 ? Icons.phone_rounded : Icons.apps_rounded,
-                          size: 36,
-                          color: _mint,
+          if (list.isEmpty)
+            const Text('Calls are available below.')
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 114,
+                mainAxisExtent: 92,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+              ),
+              itemCount: list.length,
+              itemBuilder: (context, index) {
+                final app = list[index];
+                return Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => store.open(app.id),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (app.icon != null)
+                          Image.memory(app.icon!, width: 42, height: 42)
+                        else
+                          Icon(Icons.apps_rounded, size: 36, color: _mint),
+                        const SizedBox(height: 6),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            app.name,
+                            style: const TextStyle(color: Colors.white),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      const SizedBox(height: 6),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Text(
-                          app.name,
-                          style: const TextStyle(color: Colors.white),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            ),
           if (snapshot.hasError) const Text('Could not load additional apps.'),
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: _mint),
-            icon: const Icon(Icons.settings_outlined),
-            label: const Text('Android settings'),
-            onPressed: () => store.open('@settings'),
-          ),
         ],
       );
     },

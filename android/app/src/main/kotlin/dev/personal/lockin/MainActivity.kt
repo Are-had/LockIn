@@ -12,6 +12,11 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private var requestedAt: Long? = null
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     private fun pause() {
         val now = System.currentTimeMillis()
         val rules = runtimeRules()
@@ -34,6 +39,16 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "connected" -> result.success(FocusService.connected)
                     "state" -> result.success(stateMap())
+                    "focusPage" -> {
+                        val page = intent.getStringExtra("focusPage")
+                        intent.removeExtra("focusPage")
+                        result.success(page)
+                    }
+                    "resumeFocus" -> {
+                        // Only the expiry changes. Keep pauseDay even after a restart.
+                        preferences().edit().remove("pauseEnd").apply()
+                        result.success(stateMap())
+                    }
                     "beginPause" -> {
                         requestedAt = SystemClock.elapsedRealtime()
                         result.success(null)
@@ -80,17 +95,22 @@ class MainActivity : FlutterActivity() {
                                 "available" -> {
                                     val now=System.currentTimeMillis()
                                     val allowed=runtimeRules().allowedAt(now).orEmpty()
-                                    AppCatalog(applicationContext).list(allowed - Usage.exhausted(this,now))
+                                    AppCatalog(applicationContext).list(allowed - Usage.exhausted(this,now), shortcuts = true)
                                 }
                                 "report" -> Usage.report(applicationContext)
                                 "load" -> preferences().getString(KEY, "{}")
                                 "save" -> {
+                                    // Also reject edits from dialogs opened before a scheduled lock.
+                                    if (runtimeRules().copy(pauseUntil = 0).allowedAt(System.currentTimeMillis()) != null) {
+                                        runOnUiThread { result.error("locked","Full phone in progress",null) }
+                                        return@execute
+                                    }
                                     val raw = call.arguments as String
                                     readRules(raw)
                                     check(preferences().edit().putString(KEY, raw).commit())
                                     null
                                 }
-                                else -> AppCatalog(applicationContext).list()
+                                else -> AppCatalog(applicationContext).list(shortcuts = call.arguments == true)
                             }
                             runOnUiThread { result.success(value) }
                         } catch (e: Exception) {

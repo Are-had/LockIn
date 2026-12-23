@@ -10,17 +10,28 @@ class PauseTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.watch<FocusStore>();
     if (!store.locked) return const SizedBox.shrink();
+    if (store.paused) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 18),
+        child: Card(
+          child: ListTile(
+            leading: const Icon(Icons.play_circle_outline_rounded),
+            title: const Text('End pause now'),
+            subtitle: Text(
+              'Pause ends at ${timeOf(DateTime.fromMillisecondsSinceEpoch(store.pauseEnd))}. Unused time is lost.',
+            ),
+            onTap: store.resumeFocus,
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 18),
       child: Card(
         child: ListTile(
           leading: const Icon(Icons.pause_circle_outline_rounded),
           title: Text(
-            store.paused
-                ? 'Pause until ${timeOf(DateTime.fromMillisecondsSinceEpoch(store.pauseEnd))}'
-                : store.pauseUsed
-                ? 'Daily pause used'
-                : 'Take a 30-minute pause',
+            store.pauseUsed ? 'Daily pause used' : 'Take a 30-minute pause',
           ),
           subtitle: const Text('Once per day. Daily limits stay active.'),
           trailing: store.canPause ? const Icon(Icons.chevron_right) : null,
@@ -72,7 +83,7 @@ class _PauseDialogState extends State<PauseDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Use today’s only pause?'),
     content: const Text(
-      'Focus timers keep running. Sessions, schedules and morning detox resume after 30 minutes if still active. Daily limits stay in place.',
+      'Focus timers keep running. Sessions, schedules and morning detox resume after 30 minutes if still active. Ending early uses today’s pause. Daily limits stay in place.',
     ),
     actions: [
       TextButton(

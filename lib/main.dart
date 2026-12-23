@@ -120,10 +120,20 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Timer? check;
   late final Timer pulse;
   String last = '';
+  Future<void> openFocusPage() async {
+    final page = await channel.invokeMethod<String>('focusPage');
+    if (!mounted || (page != '@settings' && page != '@statistics')) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => index = page == '@settings' ? 3 : 2);
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && context.read<FocusStore>().fullLocked) openFocusPage();
+    });
     pulse = Timer.periodic(const Duration(seconds: 1), (_) {
       if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
         return;
@@ -145,6 +155,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       final store = context.read<FocusStore>();
       store.checkService();
+      if (store.fullLocked) openFocusPage();
       check = Timer(const Duration(seconds: 2), store.checkService);
     }
   }
@@ -161,7 +172,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final store = context.watch<FocusStore>();
     if (!store.config.welcomed) return const Welcome();
-    if (index == 0) return Home(onNavigate: (i) => setState(() => index = i));
+    final restricted = store.fullLocked;
+    if (index == 0 || (restricted && index == 1)) {
+      return Home(onNavigate: (i) => setState(() => index = i));
+    }
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -193,25 +207,27 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         ),
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) => setState(() => index = i),
-        destinations: const [
-          NavigationDestination(
+        selectedIndex: restricted ? index - 1 : index,
+        onDestinationSelected: (i) =>
+            setState(() => index = restricted && i > 0 ? i + 1 : i),
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home_rounded),
             label: 'Home',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(Icons.calendar_month_rounded),
-            label: 'Schedules',
-          ),
-          NavigationDestination(
+          if (!restricted)
+            const NavigationDestination(
+              icon: Icon(Icons.calendar_today_outlined),
+              selectedIcon: Icon(Icons.calendar_month_rounded),
+              label: 'Schedules',
+            ),
+          const NavigationDestination(
             icon: Icon(Icons.bar_chart_outlined),
             selectedIcon: Icon(Icons.bar_chart_rounded),
             label: 'Statistics',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings_rounded),
             label: 'Settings',

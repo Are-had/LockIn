@@ -20,7 +20,9 @@ class InstalledApp {
   InstalledApp(Map data)
     : id = data['id'],
       name = data['name'],
+      protected = data['protected'] ?? false,
       icon = data['icon'];
+  final bool protected;
   final String id, name;
   final Uint8List? icon;
 }
@@ -173,7 +175,13 @@ class FocusStore extends ChangeNotifier {
       config.schedules.any((s) => s.active(DateTime.now()));
   bool get locked => active || paused;
   bool get canPause => active && !paused && !pauseUsed;
-  bool get protect => locked && config.strict;
+  bool get fullLocked {
+    final now = DateTime.now();
+    return (config.running && config.full) ||
+        config.schedules.any((s) => s.full && s.active(now));
+  }
+
+  bool get protect => fullLocked || (locked && config.strict);
 
   ({Set<String> apps, int end})? fullSession(DateTime now) {
     final ms = now.millisecondsSinceEpoch;
@@ -220,6 +228,15 @@ class FocusStore extends ChangeNotifier {
       readState((await channel.invokeMapMethod('pause'))!);
     } on PlatformException {
       inform('Pause unavailable. Check your session and try again.');
+    }
+  }
+
+  Future<void> resumeFocus() async {
+    if (!paused) return;
+    try {
+      readState((await channel.invokeMapMethod('resumeFocus'))!);
+    } on PlatformException {
+      inform('Could not resume focus. Try again.');
     }
   }
 
@@ -276,7 +293,15 @@ class FocusStore extends ChangeNotifier {
     notifyListeners();
     try {
       await channel.invokeMethod<void>('save', jsonEncode(config));
-    } on PlatformException {
+    } on PlatformException catch (error) {
+      if (error.code == 'locked') {
+        config = Config(
+          jsonDecode((await channel.invokeMethod<String>('load'))!),
+        );
+        notifyListeners();
+        inform('Settings are locked during Full phone.');
+        return;
+      }
       inform('Changes could not be saved. Check device storage and try again.');
     }
   }

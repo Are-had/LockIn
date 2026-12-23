@@ -75,6 +75,13 @@ void main() {
             'names': {'video': 'YouTube'},
           };
         }
+        if (call.method == 'available') {
+          return [
+            {'name': 'Clock', 'id': 'clock'},
+            {'name': 'Files', 'id': 'files'},
+            {'name': 'Maps', 'id': 'maps'},
+          ];
+        }
         if (call.method == 'apps') return <Map>[];
         return null;
       });
@@ -112,7 +119,16 @@ void main() {
           .millisecondsSinceEpoch;
       await store.save();
       await capture('focus');
+      config.full = true;
+      config.allowed = {'clock', 'files', 'maps'};
+      await store.save();
+      await capture('full-phone');
+      config.full = false;
+      config.allowed.clear();
       config.until = 0;
+      await store.save();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Schedules'));
       config.schedules.addAll([
         Schedule()
           ..name = 'Deep work'
@@ -121,6 +137,7 @@ void main() {
           ..end = 690,
         Schedule()
           ..name = 'Reading'
+          ..enabled = DateTime.now().hour != 20
           ..full = true
           ..allowed = {'maps', 'books'}
           ..start = 1200
@@ -134,7 +151,6 @@ void main() {
           ..days = {1, 2, 3, 4, 5, 6, 7}
           ..enabled = false,
       ]);
-      await tester.tap(find.text('Schedules'));
       await capture('schedules');
       config.limits = {'video': 30};
       await tester.tap(find.text('Statistics'));

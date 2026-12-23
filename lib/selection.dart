@@ -87,7 +87,7 @@ class _AppPickerState extends State<AppPicker> {
   late Future<List<InstalledApp>> apps = load();
 
   Future<List<InstalledApp>> load() async {
-    final raw = await channel.invokeListMethod<Map>('apps') ?? [];
+    final raw = await channel.invokeListMethod<Map>('apps', widget.full) ?? [];
     final list = raw.map(InstalledApp.new).toList();
     selected.retainAll(list.map((a) => a.id));
     return list;
@@ -171,6 +171,9 @@ class _AppPickerState extends State<AppPicker> {
                                     height: 38,
                                   ),
                             title: Text(app.name),
+                            subtitle: app.protected
+                                ? const Text('Always available · add shortcut')
+                                : null,
                             value: selected.contains(app.id),
                             onChanged: (v) => setState(() {
                               if (v == true) {

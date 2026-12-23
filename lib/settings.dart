@@ -131,113 +131,132 @@ class Settings extends StatelessWidget {
       children: [
         Text('Settings', style: theme.textTheme.headlineMedium),
         const PauseTile(),
-        heading('Android permissions'),
-        Card(
-          child: ListTile(
-            leading: Icon(
-              store.connected
-                  ? Icons.verified_outlined
-                  : Icons.warning_amber_rounded,
+        if (store.fullLocked) ...[
+          const SizedBox(height: 18),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.lock_outline),
+              title: const Text('Settings locked during Full phone'),
+              subtitle: Text(
+                'Strict mode ${c.strict ? "on" : "off"} · Preferences unlock when your session ends.',
+              ),
             ),
-            title: const Text('Accessibility service'),
-            subtitle: Text(
-              store.connected ? 'Connected' : 'Off · tap to enable',
-            ),
-            trailing: const Icon(Icons.open_in_new_rounded),
-            onTap: store.permissions,
           ),
-        ),
-        const SizedBox(height: 10),
-        const Text(explanation),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.bar_chart),
-            title: const Text('Usage access'),
-            subtitle: Text(
-              store.usageAccess
-                  ? 'Enabled · local screen time and limits'
-                  : 'Optional · needed for screen time and limits',
-            ),
+          ListTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('Android settings'),
             trailing: const Icon(Icons.open_in_new),
-            onTap: store.usageSettings,
+            onTap: () => store.open('@settings'),
           ),
-        ),
-        heading('Appearance'),
-        SegmentedButton<ThemeMode>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: ThemeMode.system, label: Text('System')),
-            ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-            ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-          ],
-          selected: {c.theme},
-          onSelectionChanged: (v) {
-            c.theme = v.first;
-            store.save();
-          },
-        ),
-        heading('Focus preferences'),
-        const Habits(),
-        const SizedBox(height: 12),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.format_quote_rounded),
-                title: const Text('Focus reminder'),
-                subtitle: Text(c.message),
-                trailing: const Icon(Icons.edit_outlined),
-                onTap: () => reminder(context, store),
+        ] else ...[
+          heading('Android permissions'),
+          Card(
+            child: ListTile(
+              leading: Icon(
+                store.connected
+                    ? Icons.verified_outlined
+                    : Icons.warning_amber_rounded,
               ),
-              const Divider(height: 1, indent: 16, endIndent: 16),
-              ListTile(
-                leading: const Icon(Icons.check_circle_outline),
-                title: const Text('Full phone exceptions'),
-                subtitle: Text(
-                  c.running && c.full
-                      ? 'Available after your session'
-                      : 'Quick block · ${c.allowed.length} allowed',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                enabled: !c.running || !c.full,
-                onTap: () async {
-                  final result = await Navigator.push<Set<String>>(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AppPicker(true, c.allowed),
-                    ),
-                  );
-                  if (result != null) {
-                    c.allowed = result;
-                    store.save();
-                  }
-                },
+              title: const Text('Accessibility service'),
+              subtitle: Text(
+                store.connected ? 'Connected' : 'Off · tap to enable',
               ),
-            ],
-          ),
-        ),
-        heading('About LockIn · 2.1'),
-        const Text(privacy),
-        const SizedBox(height: 12),
-        if (!store.locked)
-          TextButton(
-            onPressed: () async {
-              if (!await confirm(
-                context,
-                'Reset LockIn?',
-                'Reset',
-                'Delete schedules, local statistics and preferences. Android permission and usage history stay unchanged.',
-              )) {
-                return;
-              }
-              await store.reset();
-            },
-            child: Text(
-              'Reset app data',
-              style: TextStyle(color: theme.colorScheme.error),
+              trailing: const Icon(Icons.open_in_new_rounded),
+              onTap: store.permissions,
             ),
           ),
+          const SizedBox(height: 10),
+          const Text(explanation),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.bar_chart),
+              title: const Text('Usage access'),
+              subtitle: Text(
+                store.usageAccess
+                    ? 'Enabled · local screen time and limits'
+                    : 'Optional · needed for screen time and limits',
+              ),
+              trailing: const Icon(Icons.open_in_new),
+              onTap: store.usageSettings,
+            ),
+          ),
+          heading('Appearance'),
+          SegmentedButton<ThemeMode>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: ThemeMode.system, label: Text('System')),
+              ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+              ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+            ],
+            selected: {c.theme},
+            onSelectionChanged: (v) {
+              c.theme = v.first;
+              store.save();
+            },
+          ),
+          heading('Focus preferences'),
+          const Habits(),
+          const SizedBox(height: 12),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.format_quote_rounded),
+                  title: const Text('Focus reminder'),
+                  subtitle: Text(c.message),
+                  trailing: const Icon(Icons.edit_outlined),
+                  onTap: () => reminder(context, store),
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                ListTile(
+                  leading: const Icon(Icons.check_circle_outline),
+                  title: const Text('Full phone exceptions'),
+                  subtitle: Text(
+                    c.running && c.full
+                        ? 'Available after your session'
+                        : 'Quick block · ${c.allowed.length} allowed',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  enabled: !c.running || !c.full,
+                  onTap: () async {
+                    final result = await Navigator.push<Set<String>>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AppPicker(true, c.allowed),
+                      ),
+                    );
+                    if (result != null) {
+                      c.allowed = result;
+                      store.save();
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          heading('About LockIn · 2.2'),
+          const Text(privacy),
+          const SizedBox(height: 12),
+          if (!store.locked)
+            TextButton(
+              onPressed: () async {
+                if (!await confirm(
+                  context,
+                  'Reset LockIn?',
+                  'Reset',
+                  'Delete schedules, local statistics and preferences. Android permission and usage history stay unchanged.',
+                )) {
+                  return;
+                }
+                await store.reset();
+              },
+              child: Text(
+                'Reset app data',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ),
+        ],
       ],
     );
   }

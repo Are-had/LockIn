@@ -4,9 +4,55 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lockin/logo.dart';
 import 'package:lockin/main.dart';
 import 'package:lockin/model.dart';
+import 'package:lockin/selection.dart';
 import 'package:provider/provider.dart';
 
 void main() {
+  testWidgets('Full phone can add a protected clock shortcut', (tester) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'apps');
+      expect(call.arguments, true);
+      return [
+        {'name': 'Horloge', 'id': 'clock', 'protected': true},
+      ];
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(const MaterialApp(home: AppPicker(true, {})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Horloge'));
+    await tester.pumpAndSettle();
+    expect(find.text('Done  (1)'), findsOneWidget);
+  });
+
+  testWidgets('Settings shortcut stays read-only without strict mode', (
+    tester,
+  ) async {
+    final config = Config()
+      ..welcomed = true
+      ..full = true
+      ..strict = false
+      ..until = DateTime.now().millisecondsSinceEpoch + 600000;
+    final store = FocusStore(config)..connected = true;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'focusPage') return '@settings';
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: store, child: const LockIn()),
+    );
+    await tester.pumpAndSettle();
+    expect(store.protect, isTrue);
+    expect(find.text('Settings locked during Full phone'), findsOneWidget);
+    expect(find.text('Take a 30-minute pause'), findsOneWidget);
+    expect(find.text('Schedules'), findsNothing);
+    expect(find.byType(Switch), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
   test('Quick block persists independent lists and exact expiration', () {
     final config = Config()
       ..blocked.add('video')
@@ -186,6 +232,10 @@ void main() {
       var pauses = 0;
       messenger.setMockMethodCallHandler(channel, (call) async {
         switch (call.method) {
+          case 'focusPage':
+            return null;
+          case 'resumeFocus':
+            return {'pauseUsed': true, 'pauseEnd': 0};
           case 'available':
             return [
               {'id': 'maps', 'name': 'Maps'},
@@ -223,6 +273,9 @@ void main() {
       expect(opened, 'maps');
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
+      expect(find.text('Schedules'), findsNothing);
+      expect(find.text('Settings locked during Full phone'), findsOneWidget);
+      expect(find.text('Appearance'), findsNothing);
       await tester.tap(find.text('Take a 30-minute pause'));
       await tester.pumpAndSettle();
       expect(find.text('Pause for 30 min'), findsNothing);
@@ -233,6 +286,14 @@ void main() {
       expect(store.canPause, isFalse);
       expect(store.config.running, isTrue);
       expect(find.text('Take a 30-minute pause'), findsNothing);
+      expect(store.fullLocked, isTrue);
+      await tester.tap(find.text('End pause now'));
+      await tester.pumpAndSettle();
+      expect(store.paused, isFalse);
+      expect(store.canPause, isFalse);
+      expect(store.fullSession(DateTime.now())?.apps, {'maps'});
+      expect(find.text('Daily pause used'), findsOneWidget);
+      expect(pauses, 1);
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -58,9 +58,11 @@ class AppCatalog(private val context: Context) {
     fun visibleLabel(pkg: String) = labels[pkg]
     fun isHome(pkg: String) = pkg in homes
 
-    fun list(only: Set<String>? = null): List<Map<String, Any?>> {
+    fun list(only: Set<String>? = null, shortcuts: Boolean = false): List<Map<String, Any?>> {
         val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
-        return apps.entries.filter { only == null || it.key in only }.sortedWith { a, b -> collator.compare(a.value, b.value) }.map {
+        // A protected app (e.g. Clock) can still have a shortcut in Full phone.
+        val entries = if (shortcuts) labels.filterKeys { it != context.packageName } else apps
+        return entries.entries.filter { only == null || it.key in only }.sortedWith { a, b -> collator.compare(a.value, b.value) }.map {
             val icon = runCatching {
                 val drawable = pm.getApplicationIcon(it.key)
                 val image = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
@@ -71,7 +73,7 @@ class AppCatalog(private val context: Context) {
                     output.toByteArray()
                 }
             }.getOrNull()
-            mapOf("id" to it.key, "name" to it.value, "icon" to icon)
+            mapOf("id" to it.key, "name" to it.value, "icon" to icon, "protected" to (it.key !in apps))
         }
     }
 }
